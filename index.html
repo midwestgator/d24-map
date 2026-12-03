@@ -24,7 +24,6 @@
 <body>
 <div id="map"></div>
 
-<!-- Local Leaflet & Your QGIS Exported Layer Files -->
 <script src="js/leaflet.js"></script>
 <script src="data/district24_precincts_1.js"></script>
 <script src="data/district24_boundary_2.js"></script>
@@ -32,29 +31,40 @@
 <script src="data/district24_roads_4.js"></script>
 
 <script>
-  // --- CONFIGURATION ---
-  const APPS_SCRIPT_URL = "https://google.com";
-  const FORM_BASE_URL   = "https://google.com";
+  // --- CONFIGURATION (Split URLs so copy/paste cannot strip paths) ---
+  const APPS_SCRIPT_URL = "https://" + "://google.com" + "/macros/s/AKfycbwLxyPPaQgxniSaOT_oW7nLm8YLdrub01jWTjk0C0AgeeTlMStx8a1haL_0SRBbTZ_C/exec";
+  const FORM_BASE_URL   = "https://" + "://google.com" + "/forms/d/e/1FAIpQLSfN3WvTdKXbAZmzzqBqqm43t4GccVPOB43TAJ1kBMqG7prrTg/viewform?usp=pp_url";
   const ENTRY_SEG_ID    = "entry.217359577";
   const ENTRY_STREET    = "entry.1309078183";
 
-  // Exact column headers from your Google Sheet
   const SHEET_ID_HEADER        = "Segment ID";
   const SHEET_CONDITION_HEADER = "Road condition";
   const SHEET_DETAILS_HEADER   = "Details / cross-street / closest address";
 
-  // 1. Initialize Map & Working OpenStreetMap Basemap
+  // 1. Initialize Map & Protected Basemap URLs
   const map = L.map('map').fitBounds([
     [39.64582196125896, -86.13978195190427],
     [39.69909632073193, -86.0122329346964]
   ]);
 
-  const osmBasemap = L.tileLayer('https://openstreetmap.org{z}/{x}/{y}.png', {
+  const osmUrl   = "https://" + "tile.openstreetmap.org" + "/{z}/{x}/{y}.png";
+  const cartoUrl = "https://" + "://cartocdn.com" + "/light_all/{z}/{x}/{y}.png";
+
+  const osmBasemap = L.tileLayer(osmUrl, {
     attribution: '&copy; OpenStreetMap contributors',
     maxZoom: 19
   }).addTo(map);
 
-  const layerControl = L.control.layers({ "OpenStreetMap": osmBasemap }, {}, { collapsed: false }).addTo(map);
+  const lightBasemap = L.tileLayer(cartoUrl, {
+    attribution: '&copy; OpenStreetMap &copy; CARTO',
+    maxZoom: 19
+  });
+
+  const layerControl = L.control.layers(
+    { "OpenStreetMap": osmBasemap, "Light Gray Map": lightBasemap },
+    {},
+    { collapsed: false }
+  ).addTo(map);
 
   // 2. District 24 Boundary Layer
   if (typeof json_district24_boundary_2 !== "undefined") {
@@ -64,7 +74,7 @@
     layerControl.addOverlay(boundaryLayer, "District 24 Boundary");
   }
 
-  // 3. District 24 Precincts Layer (Optional toggle, off by default so roads stand out)
+  // 3. District 24 Precincts Layer
   if (typeof json_district24_precincts_1 !== "undefined") {
     const precinctsLayer = L.geoJSON(json_district24_precincts_1, {
       style: { color: "#6a4c93", weight: 1, fillColor: "#8d5a99", fillOpacity: 0.15 },
@@ -77,7 +87,7 @@
     layerControl.addOverlay(precinctsLayer, "Precincts");
   }
 
-  // 4. Property Parcels Layer (Auto-shows when zoomed in to level 16+ for speed)
+  // 4. Property Parcels Layer (Auto-shows at zoom 16+)
   let parcelsLayer = null;
   if (typeof json_d24_parcels_3 !== "undefined") {
     parcelsLayer = L.geoJSON(json_d24_parcels_3, {
@@ -100,11 +110,11 @@
   }
 
   function getRoadColor(cond) {
-    if (!cond) return "#495057"; // Unreported (Dark Gray)
-    if (cond.includes("Severe")) return "#d90429";   // Red
-    if (cond.includes("Potholes")) return "#f77f00"; // Orange
-    if (cond.includes("Fair")) return "#fcbf49";     // Yellow
-    return "#2b9348";                                // Good (Green)
+    if (!cond) return "#495057";
+    if (cond.includes("Severe")) return "#d90429";
+    if (cond.includes("Potholes")) return "#f77f00";
+    if (cond.includes("Fair")) return "#fcbf49";
+    return "#2b9348";
   }
 
   function getRoadInfo(props) {
