@@ -52,7 +52,6 @@
 <script src="js/leaflet.js"></script>
 <script src="data/district24_precincts_1.js"></script>
 <script src="data/district24_boundary_2.js"></script>
-<script src="data/d24_parcels_3.js"></script>
 <script src="data/district24_roads_4.js"></script>
 
 <script>
@@ -66,7 +65,7 @@
   const SHEET_CONDITION_HEADER = "Road condition";
   const SHEET_DETAILS_HEADER   = "Details / cross-street / closest address";
 
-  // 1. Initialize Map & Basemaps (maxZoom 19 -> two most zoomed-in levels are 18 and 19)
+  // 1. Initialize Map & Basemaps
   const map = L.map('map', { maxZoom: 19 }).fitBounds([
     [39.64582196125896, -86.13978195190427],
     [39.69909632073193, -86.0122329346964]
@@ -112,30 +111,7 @@
     layerControl.addOverlay(precinctsLayer, "Precincts");
   }
 
-  // 4. Property Parcels Layer (Loads at the two most zoomed-in levels: Zoom 18 & 19)
-  const parcelData = (typeof json_d24_parcels_3 !== "undefined") ? json_d24_parcels_3
-                   : (typeof json_district24_parcels_3 !== "undefined") ? json_district24_parcels_3
-                   : null;
-
-  let parcelsLayer = null;
-  if (parcelData) {
-    parcelsLayer = L.geoJSON(parcelData, {
-      style: { color: "#6c757d", weight: 1, fillOpacity: 0, interactive: false }
-    });
-    layerControl.addOverlay(parcelsLayer, "Property Parcels (Zoom 18–19)");
-
-    function updateParcelVisibility() {
-      if (map.getZoom() >= 18) {
-        if (!map.hasLayer(parcelsLayer)) map.addLayer(parcelsLayer);
-      } else {
-        if (map.hasLayer(parcelsLayer)) map.removeLayer(parcelsLayer);
-      }
-    }
-    map.on('zoomend', updateParcelVisibility);
-    updateParcelVisibility();
-  }
-
-  // 5. Helpers for Road Colors, Attribute Detection & Spatial Snapping
+  // 4. Helpers for Road Colors, Attribute Detection & Spatial Snapping
   const severityRank = { "Severe": 4, "Potholes": 3, "Fair": 2, "Good": 1 };
   function getRank(text) {
     if (!text) return 0;
@@ -231,7 +207,7 @@
     return statusVal.includes("clos") || statusVal.includes("comp") || statusVal.includes("repair") || statusVal.includes("fix") || statusVal.includes("cancel");
   }
 
-  // 6. Fetch Live Google Sheet + Indy DPW Potholes in Parallel
+  // 5. Fetch Live Google Sheet + Indy DPW Potholes in Parallel
   const DPW_URL = [
     "https:", "", "gis.indy.gov", "server", "rest", "services",
     "PotholeViewer", "PotholeViewer_version2", "MapServer", "1", "query"
@@ -250,3 +226,31 @@
 
       if (!roadDataMap[id]) {
         roadDataMap[id] = { condition: cond, count: 1, latestNote: details, openPotholes: 0 };
+      } else {
+        roadDataMap[id].count += 1;
+        if (getRank(cond) > getRank(roadDataMap[id].condition)) roadDataMap[id].condition = cond;
+        if (details) roadDataMap[id].latestNote = details;
+      }
+    });
+
+    const d24Features = (dpwData && dpwData.features ? dpwData.features : []).filter(f => {
+      if (!f.geometry || !f.geometry.coordinates) return false;
+      return isInsideDistrict24(f.geometry.coordinates[0], f.geometry.coordinates[1]);
+    });
+
+    const roadFeatures = (typeof json_district24_roads_4 !== "undefined") ? json_district24_roads_4.features : [];
+    const MAX_SNAP_SQ = 0.00025 * 0.00025;
+
+    let openCount = 0;
+    let closedCount = 0;
+
+    d24Features.forEach(ptFeat => {
+      const closed = isTicketClosed(ptFeat.properties || {});
+      if (closed) { closedCount++; return; }
+      openCount++;
+
+      const [lng, lat] = ptFeat.geometry.coordinates;
+      let bestId = null;
+      let bestDistSq = MAX_SNAP_SQ;
+
+      for (const rFeat of roadFeatures) {
