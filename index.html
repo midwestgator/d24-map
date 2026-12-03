@@ -52,7 +52,6 @@
     [39.69909632073193, -86.0122329346964]
   ]);
 
-  // Prevent Leaflet from swallowing mobile touch taps inside popups
   map.on('popupopen', function(e) {
     if (e.popup && e.popup._contentNode) {
       L.DomEvent.disableClickPropagation(e.popup._contentNode);
@@ -69,7 +68,6 @@
   const layerControl = L.control.layers(
     { "OpenStreetMap": osmBasemap, "Light Gray Map": lightBasemap }, {}, { collapsed: false }
   ).addTo(map);
-
   // District 24 Boundary + Capital "B" Spotlight Mask
   if (typeof json_district24_boundary_2 !== "undefined") {
     const holeRings = [];
@@ -84,40 +82,26 @@
       }
     });
 
-    const cLat = 39.6725;
-    const cLng = -86.0760;
-    const h = 0.095;
-    const w = 0.105;
+    const cLat = 39.6725, cLng = -86.0760, h = 0.095, w = 0.105;
 
     const bOuterRing = [
-      [cLat - h, cLng - w],
-      [cLat + h, cLng - w],
-      [cLat + h, cLng + w * 0.45],
-      [cLat + h * 0.78, cLng + w * 0.85],
-      [cLat + h * 0.25, cLng + w * 0.85],
-      [cLat + h * 0.04, cLng + w * 0.45],
-      [cLat - h * 0.04, cLng + w * 0.45],
-      [cLat - h * 0.25, cLng + w * 0.95],
-      [cLat - h * 0.78, cLng + w * 0.95],
+      [cLat - h, cLng - w], [cLat + h, cLng - w], [cLat + h, cLng + w * 0.45],
+      [cLat + h * 0.78, cLng + w * 0.85], [cLat + h * 0.25, cLng + w * 0.85],
+      [cLat + h * 0.04, cLng + w * 0.45], [cLat - h * 0.04, cLng + w * 0.45],
+      [cLat - h * 0.25, cLng + w * 0.95], [cLat - h * 0.78, cLng + w * 0.95],
       [cLat - h, cLng + w * 0.50]
     ];
 
     const bUpperIsland = [
-      [cLat + h * 0.68, cLng - w * 0.42],
-      [cLat + h * 0.68, cLng + w * 0.32],
-      [cLat + h * 0.52, cLng + w * 0.46],
-      [cLat + h * 0.34, cLng + w * 0.46],
-      [cLat + h * 0.20, cLng + w * 0.32],
-      [cLat + h * 0.20, cLng - w * 0.42]
+      [cLat + h * 0.68, cLng - w * 0.42], [cLat + h * 0.68, cLng + w * 0.32],
+      [cLat + h * 0.52, cLng + w * 0.46], [cLat + h * 0.34, cLng + w * 0.46],
+      [cLat + h * 0.20, cLng + w * 0.32], [cLat + h * 0.20, cLng - w * 0.42]
     ];
 
     const bLowerIsland = [
-      [cLat - h * 0.20, cLng - w * 0.42],
-      [cLat - h * 0.20, cLng + w * 0.38],
-      [cLat - h * 0.34, cLng + w * 0.54],
-      [cLat - h * 0.54, cLng + w * 0.54],
-      [cLat - h * 0.68, cLng + w * 0.38],
-      [cLat - h * 0.68, cLng - w * 0.42]
+      [cLat - h * 0.20, cLng - w * 0.42], [cLat - h * 0.20, cLng + w * 0.38],
+      [cLat - h * 0.34, cLng + w * 0.54], [cLat - h * 0.54, cLng + w * 0.54],
+      [cLat - h * 0.68, cLng + w * 0.38], [cLat - h * 0.68, cLng - w * 0.42]
     ];
 
     const worldOuter = [[-90, -180], [-90, 180], [90, 180], [90, -180]];
@@ -149,6 +133,7 @@
     }).addTo(map);
     layerControl.addOverlay(boundaryLayer, "District 24 Boundary");
   }
+
   const severityRank = { "Severe": 4, "Potholes": 3, "Fair": 2, "Good": 1 };
   function getRank(text) {
     if (!text) return 0;
@@ -243,7 +228,6 @@
     const statusVal = String(props.STATUS || props.Status || props.STATE || props.WORKORDERSTATUS || props.CURRENTSTATUS || "").toLowerCase();
     return statusVal.includes("clos") || statusVal.includes("comp") || statusVal.includes("repair") || statusVal.includes("fix") || statusVal.includes("cancel");
   }
-
   const DPW_URL = [
     "https:", "", "gis.indy.gov", "server", "rest", "services",
     "PotholeViewer", "PotholeViewer_version2", "MapServer", "1", "query"
@@ -277,8 +261,7 @@
     const roadFeatures = (typeof json_district24_roads_4 !== "undefined") ? json_district24_roads_4.features : [];
     const MAX_SNAP_SQ = 0.00025 * 0.00025;
 
-    let openCount = 0;
-    let closedCount = 0;
+    let openCount = 0, closedCount = 0;
 
     d24Features.forEach(ptFeat => {
       const closed = isTicketClosed(ptFeat.properties || {});
@@ -286,8 +269,7 @@
       openCount++;
 
       const [lng, lat] = ptFeat.geometry.coordinates;
-      let bestId = null;
-      let bestDistSq = MAX_SNAP_SQ;
+      let bestId = null, bestDistSq = MAX_SNAP_SQ;
 
       for (const rFeat of roadFeatures) {
         if (!rFeat.geometry) continue;
@@ -308,7 +290,6 @@
     });
 
     if (typeof json_district24_roads_4 !== "undefined") {
-      // Renderer with wider touch tolerance so narrow roads are easy to tap on mobile
       const mobileTouchRenderer = L.svg({ tolerance: 12 });
 
       const roadsLayer = L.geoJSON(json_district24_roads_4, {
@@ -389,3 +370,20 @@
     layerControl.addOverlay(dpwLayer, `Indy DPW Potholes (${openCount} Open / ${closedCount} Closed)`);
   });
 
+  const legend = L.control({ position: 'bottomright' });
+  legend.onAdd = () => {
+    const div = L.DomUtil.create('div', 'legend');
+    div.innerHTML = `
+      <b>Road Condition</b><br>
+      <span style="background:#d90429"></span>Severe / 3+ Open DPW<br>
+      <span style="background:#f77f00"></span>Potholes (1–2 Open DPW)<br>
+      <span style="background:#fcbf49"></span>Fair / Cracks<br>
+      <span style="background:#2b9348"></span>Good<br>
+      <span style="background:#495057"></span>Unreported
+    `;
+    return div;
+  };
+  legend.addTo(map);
+</script>
+</body>
+</html>
