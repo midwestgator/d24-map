@@ -50,7 +50,7 @@
   const map = L.map('map', { maxZoom: 19, tapTolerance: 20 }).fitBounds([
     [39.64582196125896, -86.13978195190427],
     [39.69909632073193, -86.0122329346964]
-  ], { padding: [55, 25] });
+  ], );
 
   map.on('popupopen', function(e) {
     if (e.popup && e.popup._contentNode) {
