@@ -212,6 +212,51 @@
         layerControl.addOverlay(roadsLayer, "District 24 Roads");
       }
     });
+  // --- INDY DPW OFFICIAL POTHOLE TICKETS (LIVE FROM GIS.INDY.GOV) ---
+  const DPW_QUERY_URL = [
+    "https:", "", "gis.indy.gov", "server", "rest", "services",
+    "PotholeViewer", "PotholeViewer_version2", "MapServer", "1", "query"
+  ].join("/") + "?where=1%3D1&geometry=-86.145,39.640,-86.010,39.705&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson";
+
+  fetch(DPW_QUERY_URL)
+    .then(r => r.json())
+    .then(dpwData => {
+      if (!dpwData || !dpwData.features) return;
+
+      const dpwLayer = L.geoJSON(dpwData, {
+        pointToLayer: (feature, latlng) => {
+          const p = feature.properties || {};
+          const statusStr = JSON.stringify(p).toLowerCase();
+          const isClosed = statusStr.includes("closed") || statusStr.includes("repaired") || statusStr.includes("complete");
+
+          return L.circleMarker(latlng, {
+            radius: isClosed ? 4 : 6,
+            fillColor: isClosed ? "#2b9348" : "#e63946",
+            color: "#ffffff",
+            weight: 1.5,
+            opacity: 1,
+            fillOpacity: 0.9
+          });
+        },
+        onEachFeature: (feature, layer) => {
+          const p = feature.properties || {};
+          let rows = "";
+          for (let key in p) {
+            if (p[key] !== null && p[key] !== "" && !key.toLowerCase().includes("shape") && key !== "OBJECTID") {
+              let val = p[key];
+              if (typeof val === "number" && val > 1000000000000) {
+                val = new Date(val).toLocaleDateString();
+              }
+              rows += `<b>${key}:</b> ${val}<br>`;
+            }
+          }
+          layer.bindPopup(`<div style="font-size:12px;max-height:180px;overflow-y:auto;"><strong>Indy DPW Pothole Record</strong><br>${rows}</div>`);
+        }
+      }).addTo(map);
+
+      layerControl.addOverlay(dpwLayer, `Indy DPW Potholes (${dpwData.features.length})`);
+    })
+    .catch(err => console.warn("DPW Pothole feed unavailable:", err));
 
   // 7. Condition Legend
   const legend = L.control({ position: 'bottomright' });
