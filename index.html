@@ -60,8 +60,9 @@ const FORM_BASE_URL   = "https://docs." + "google" + ".com" + "/forms/d/e/1FAIpQ
     }
   });
 
+const osmUrl   = "https://" + "tile.openstreetmap" + ".org" + "/{z}/{x}/{y}.png";
 const cartoUrl = "https://a.basemaps." + "cartocdn" + ".com" + "/light_all/{z}/{x}/{y}.png";
-  const cartoUrl = "https://" + "a.basemaps." + "://cartocdn.com{z}/{x}/{y}.png";
+
 
   const osmBasemap = L.tileLayer(osmUrl, { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
   const lightBasemap = L.tileLayer(cartoUrl, { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 });
