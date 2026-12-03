@@ -85,10 +85,76 @@
       }).addTo(map);
     }
 
-    // Soft outer buffer halo around District 24 so border streets remain easy to read
+  // District 24 Boundary + Two-Tier Spotlight Mask (0-5 mi soft dim, 5+ mi heavy dim)
+  if (typeof json_district24_boundary_2 !== "undefined") {
+    const holeRings = [];
+    const outer5MileRings = [];
+
+    // Approximate 5 miles in degrees at Indianapolis latitude (~39.67° N):
+    // 1 deg lat ≈ 69 mi -> 5 mi ≈ 0.0725 deg | 1 deg lng ≈ 53.1 mi -> 5 mi ≈ 0.0942 deg
+    const LAT_BUF = 0.0725;
+    const LNG_BUF = 0.0942;
+
+    // Center of District 24 used to push boundary vertices radially outward by ~5 miles
+    const cLat = 39.6725;
+    const cLng = -86.0760;
+
+    function expandRing5Miles(ring) {
+      return ring.map(([lng, lat]) => {
+        const dLng = lng - cLng;
+        const dLat = lat - cLat;
+        const dist = Math.hypot(dLng / LNG_BUF, dLat / LAT_BUF) || 1;
+        const scale = (dist + 1) / dist;
+        return [cLat + dLat * scale, cLng + dLng * scale];
+      });
+    }
+
+    json_district24_boundary_2.features.forEach(feat => {
+      const geom = feat.geometry;
+      if (!geom) return;
+      if (geom.type === "Polygon") {
+        holeRings.push(geom.coordinates[0].map(c => [c[1], c[0]]));
+        outer5MileRings.push(expandRing5Miles(geom.coordinates[0]));
+      } else if (geom.type === "MultiPolygon") {
+        geom.coordinates.forEach(poly => {
+          holeRings.push(poly[0].map(c => [c[1], c[0]]));
+          outer5MileRings.push(expandRing5Miles(poly[0]));
+        });
+      }
+    });
+
+    const worldOuter = [[-90, -180], [-90, 180], [90, 180], [90, -180]];
+
+    if (holeRings.length > 0) {
+      // Tier 1: Immediate surroundings (0 to ~5 miles outside D24) - medium dim
+      L.polygon([worldOuter, ...holeRings], {
+        weight: 0,
+        fillColor: "#0f172a",
+        fillOpacity: 0.45,
+        interactive: false
+      }).addTo(map);
+
+      // Tier 2: Beyond ~5 miles outside D24 - extra dark overlay (stacks on Tier 1)
+      L.polygon([worldOuter, ...outer5MileRings], {
+        weight: 0,
+        fillColor: "#020617",
+        fillOpacity: 0.65,
+        interactive: false
+      }).addTo(map);
+    }
+
+    // Soft white halo right along the District 24 border
     L.geoJSON(json_district24_boundary_2, {
       style: { color: "#ffffff", weight: 14, opacity: 0.45, fillOpacity: 0, interactive: false }
     }).addTo(map);
+
+    // Crisp District 24 boundary outline
+    const boundaryLayer = L.geoJSON(json_district24_boundary_2, {
+      style: { color: "#1d3557", weight: 3, fillOpacity: 0, interactive: false }
+    }).addTo(map);
+    layerControl.addOverlay(boundaryLayer, "District 24 Boundary");
+  }
+
 
     // Crisp District 24 boundary outline
     const boundaryLayer = L.geoJSON(json_district24_boundary_2, {
@@ -295,7 +361,7 @@
               <strong>${street}</strong><br>
               <small>Segment ID: ${id}</small><br>
               <b>Resident Reports:</b> ${residentHtml}${dpwHtml}${noteHtml}<br>
-              <a class="btn-report" href="${formLink}" target="_blank" rel="noopener noreferrer" onclick="window.open(this.href, '_blank'); return false;">Report Road Condition</a>
+<a class="btn-report" href="${formLink}" target="_top" rel="noopener noreferrer">Report Road Condition</a>
             </div>
           `);
         }
