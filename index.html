@@ -38,8 +38,9 @@
 <script src="data/district24_roads_4.js"></script>
 
 <script>
-  const APPS_SCRIPT_URL = "https://" + "script." + "://google.com";
-  const FORM_BASE_URL   = "https://" + "docs." + "://google.com";
+const APPS_SCRIPT_URL = "https://script." + "google" + ".com" + "/macros/s/AKfycbwLxyPPaQgxniSaOT_oW7nLm8YLdrub01jWTjk0C0AgeeTlMStx8a1haL_0SRBbTZ_C/exec";
+const FORM_BASE_URL   = "https://docs." + "google" + ".com" + "/forms/d/e/1FAIpQLSfN3WvTdKXbAZmzzqBqqm43t4GccVPOB43TAJ1kBMqG7prrTg/viewform?usp=pp_url";
+
   const ENTRY_SEG_ID    = "entry.217359577";
   const ENTRY_STREET    = "entry.1309078183";
 
@@ -59,7 +60,7 @@
     }
   });
 
-  const osmUrl   = "https://" + "tile.openstreetmap.org" + "/{z}/{x}/{y}.png";
+const cartoUrl = "https://a.basemaps." + "cartocdn" + ".com" + "/light_all/{z}/{x}/{y}.png";
   const cartoUrl = "https://" + "a.basemaps." + "://cartocdn.com{z}/{x}/{y}.png";
 
   const osmBasemap = L.tileLayer(osmUrl, { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
