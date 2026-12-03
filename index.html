@@ -19,33 +19,35 @@
     .legend span {
       display: inline-block; width: 16px; height: 4px; margin-right: 7px; vertical-align: middle;
     }
-    /* Address Search Bar */
-    .search-box {
-      position: absolute; top: 12px; left: 54px; z-index: 1000;
-      display: flex; background: white; border-radius: 6px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.25); overflow: hidden;
+    .campaign-footer {
+      position: fixed;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      background: rgba(29, 53, 87, 0.92);
+      color: #ffffff;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 0.3px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      white-space: nowrap;
+      pointer-events: auto;
     }
-    .search-box input {
-      border: none; padding: 9px 12px; width: 230px; font-size: 13px; outline: none;
-    }
-    .search-box button {
-      border: none; background: #1d3557; color: white; padding: 0 14px;
-      font-size: 13px; font-weight: bold; cursor: pointer;
-    }
-    .search-box button:hover { background: #2b4c7e; }
-    @media (max-width: 480px) {
-      .search-box input { width: 160px; }
+    @media (max-width: 600px) {
+      .campaign-footer {
+        bottom: 24px;
+        font-size: 11px;
+        padding: 5px 10px;
+      }
     }
   </style>
 </head>
 <body>
 <div id="map"></div>
-
-<!-- Address Search Box -->
-<div class="search-box">
-  <input type="text" id="addressInput" placeholder="Search address or street in D24..." onkeydown="if(event.key==='Enter') searchAddress()">
-  <button onclick="searchAddress()">Go</button>
-</div>
+<div class="campaign-footer">Paid for by Mitchell W. Brown for City County Councilor District 24</div>
 
 <script src="js/leaflet.js"></script>
 <script src="data/district24_precincts_1.js"></script>
@@ -88,32 +90,6 @@
     {},
     { collapsed: false }
   ).addTo(map);
-
-  // Address Search Function (Bounded to District 24 / Indianapolis)
-  let searchMarker = null;
-  function searchAddress() {
-    const query = document.getElementById('addressInput').value.trim();
-    if (!query) return;
-    const fullQuery = query.toLowerCase().includes("indianapolis") ? query : `${query}, Indianapolis, IN`;
-    const nominatimUrl = `https://openstreetmap.org{encodeURIComponent(fullQuery)}`;
-
-    fetch(nominatimUrl)
-      .then(r => r.json())
-      .then(results => {
-        if (!results || results.length === 0) {
-          alert("Address not found. Try including a street number and street name (e.g., 4500 E Edgewood Ave).");
-          return;
-        }
-        const { lat, lon, display_name } = results[0];
-        const latlng = [parseFloat(lat), parseFloat(lon)];
-        map.setView(latlng, 18); // Jumps to zoom 18 so parcels appear automatically
-        if (searchMarker) map.removeLayer(searchMarker);
-        searchMarker = L.marker(latlng).addTo(map)
-          .bindPopup(`<strong>Searched Location</strong><br><small>${display_name}</small>`)
-          .openPopup();
-      })
-      .catch(() => alert("Search service temporarily unavailable."));
-  }
 
   // 2. District 24 Boundary Layer
   if (typeof json_district24_boundary_2 !== "undefined") {
@@ -243,3 +219,34 @@
                 : geometry.type === "MultiLineString" ? geometry.coordinates : [];
     for (const line of lines) {
       for (let i = 0; i < line.length - 1; i++) {
+        const dSq = distToSegmentSq(lng, lat, line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]);
+        if (dSq < minSq) minSq = dSq;
+      }
+    }
+    return minSq;
+  }
+
+  function isTicketClosed(props) {
+    const statusVal = String(props.STATUS || props.Status || props.STATE || props.WORKORDERSTATUS || props.CURRENTSTATUS || "").toLowerCase();
+    return statusVal.includes("clos") || statusVal.includes("comp") || statusVal.includes("repair") || statusVal.includes("fix") || statusVal.includes("cancel");
+  }
+
+  // 6. Fetch Live Google Sheet + Indy DPW Potholes in Parallel
+  const DPW_URL = [
+    "https:", "", "gis.indy.gov", "server", "rest", "services",
+    "PotholeViewer", "PotholeViewer_version2", "MapServer", "1", "query"
+  ].join("/") + "?where=1%3D1&geometry=-86.145,39.640,-86.010,39.705&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&orderByFields=OBJECTID+DESC&resultRecordCount=2000&outSR=4326&f=geojson";
+
+  Promise.all([
+    fetch(APPS_SCRIPT_URL + "?t=" + Date.now()).then(r => r.json()).catch(() => []),
+    fetch(DPW_URL).then(r => r.json()).catch(() => ({ features: [] }))
+  ]).then(([reports, dpwData]) => {
+    const roadDataMap = {};
+    reports.forEach(row => {
+      const id = String(row[SHEET_ID_HEADER] || "").trim();
+      const cond = row[SHEET_CONDITION_HEADER] || "";
+      const details = row[SHEET_DETAILS_HEADER] || "";
+      if (!id) return;
+
+      if (!roadDataMap[id]) {
+        roadDataMap[id] = { condition: cond, count: 1, latestNote: details, openPotholes: 0 };
