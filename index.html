@@ -33,7 +33,7 @@
 <script>
   // --- CONFIGURATION (Split URLs so copy/paste cannot strip paths) ---
   const APPS_SCRIPT_URL = "https://" + "://google.com" + "/macros/s/AKfycbwLxyPPaQgxniSaOT_oW7nLm8YLdrub01jWTjk0C0AgeeTlMStx8a1haL_0SRBbTZ_C/exec";
-  const FORM_BASE_URL   = "https://" + "://google.com" + "/forms/d/e/1FAIpQLSfN3WvTdKXbAZmzzqBqqm43t4GccVPOB43TAJ1kBMqG7prrTg/viewform?usp=pp_url";
+    const FORM_BASE_URL   = ["https:", "", "docs.google.com", "forms", "d", "e", "1FAIpQLSfN3WvTdKXbAZmzzqBqqm43t4GccVPOB43TAJ1kBMqG7prrTg", "viewform?usp=pp_url"].join("/");
   const ENTRY_SEG_ID    = "entry.217359577";
   const ENTRY_STREET    = "entry.1309078183";
 
@@ -117,16 +117,41 @@
     return "#2b9348";
   }
 
-  function getRoadInfo(props) {
-    const idKeys = ["OBJECTID", "FID", "ID", "SEGMENT_ID", "SEG_ID"];
-    const nameKeys = ["FULLNAME", "STREET_NAME", "ST_NAME", "NAME", "ROAD_NAME", "STREET"];
-    let id = "", street = "";
-    for (let k of idKeys) { if (props[k] != null) { id = String(props[k]); break; } }
-    if (!id) { const firstKey = Object.keys(props)[0]; id = String(props[firstKey] || "0"); }
-    for (let k of nameKeys) { if (props[k]) { street = String(props[k]); break; } }
+  function getRoadInfo(feature) {
+    const props = feature.properties || {};
+    const idKeys = ["OBJECTID", "FID", "GID", "ID", "SEGMENT_ID", "SEG_ID", "LRS_ID"];
+    const nameKeys = ["FULLNAME", "STREET_NAME", "ST_NAME", "NAME", "ROAD_NAME", "STREET", "LABEL"];
+
+    let street = "";
+    for (let k of nameKeys) {
+      if (props[k]) { street = String(props[k]).trim(); break; }
+    }
+    if (!street) {
+      for (let k of Object.keys(props)) {
+        if (typeof props[k] === "string" && props[k].trim().length > 1) {
+          street = props[k].trim();
+          break;
+        }
+      }
+    }
     if (!street) street = "District 24 Road";
+
+    let id = "";
+    for (let k of idKeys) {
+      if (props[k] != null && props[k] !== "") { id = String(props[k]).trim(); break; }
+    }
+    // Fallback: create a unique block ID from the road segment's midpoint coordinates
+    if (!id && feature.geometry && feature.geometry.coordinates) {
+      const flat = JSON.stringify(feature.geometry.coordinates).match(/-?\d+\.\d+/g);
+      if (flat && flat.length >= 2) {
+        id = `${street.replace(/\s+/g, '_')}_${Number(flat[1]).toFixed(5)}_${Number(flat[0]).toFixed(5)}`;
+      }
+    }
+    if (!id) id = street;
+
     return { id, street };
   }
+
 
   // 6. Fetch Live Google Sheet Reports & Render District 24 Roads
   fetch(APPS_SCRIPT_URL)
