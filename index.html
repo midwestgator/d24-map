@@ -102,13 +102,11 @@
     const bounds = boundaryLayer.getBounds();
     const centerLng = bounds.getCenter().lng;
 
-    L.marker([bounds.getNorth() + 0.006, centerLng], {
+       L.marker([bounds.getNorth() + 0.006, centerLng], {
       interactive: false,
       icon: L.divIcon({
         className: "",
-        iconSize:,
-        iconAnchor:,
-        html: `<div style="text-align:center;font-size:30px;font-weight:900;letter-spacing:6px;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.85);font-family:sans-serif;pointer-events:none;">BROWN</div>`
+        html: `<div style="transform:translate(-50%,-50%);white-space:nowrap;text-align:center;font-size:30px;font-weight:900;letter-spacing:6px;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.85);font-family:sans-serif;pointer-events:none;">BROWN</div>`
       })
     }).addTo(map);
 
@@ -116,12 +114,10 @@
       interactive: false,
       icon: L.divIcon({
         className: "",
-        iconSize:,
-        iconAnchor:,
-        html: `<div style="text-align:center;font-size:22px;font-weight:800;letter-spacing:5px;color:#e2e8f0;text-shadow:0 2px 10px rgba(0,0,0,0.85);font-family:sans-serif;pointer-events:none;">FOR D24</div>`
+        html: `<div style="transform:translate(-50%,-50%);white-space:nowrap;text-align:center;font-size:22px;font-weight:800;letter-spacing:5px;color:#e2e8f0;text-shadow:0 2px 10px rgba(0,0,0,0.85);font-family:sans-serif;pointer-events:none;">FOR D24</div>`
       })
     }).addTo(map);
-  }
+
 
   const severityRank = { "Severe": 4, "Potholes": 3, "Fair": 2, "Good": 1 };
   function getRank(text) {
