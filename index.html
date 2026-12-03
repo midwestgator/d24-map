@@ -68,7 +68,8 @@
   const layerControl = L.control.layers(
     { "OpenStreetMap": osmBasemap, "Light Gray Map": lightBasemap }, {}, { collapsed: false }
   ).addTo(map);
-  // District 24 Boundary + Capital "B" Spotlight Mask
+
+    // District 24 Boundary + Spotlight Mask + "BROWN" / "FOR D24" Map Labels
   if (typeof json_district24_boundary_2 !== "undefined") {
     const holeRings = [];
 
@@ -82,56 +83,49 @@
       }
     });
 
-    const cLat = 39.6725, cLng = -86.0760, h = 0.095, w = 0.105;
-
-    const bOuterRing = [
-      [cLat - h, cLng - w], [cLat + h, cLng - w], [cLat + h, cLng + w * 0.45],
-      [cLat + h * 0.78, cLng + w * 0.85], [cLat + h * 0.25, cLng + w * 0.85],
-      [cLat + h * 0.04, cLng + w * 0.45], [cLat - h * 0.04, cLng + w * 0.45],
-      [cLat - h * 0.25, cLng + w * 0.95], [cLat - h * 0.78, cLng + w * 0.95],
-      [cLat - h, cLng + w * 0.50]
-    ];
-
-    const bUpperIsland = [
-      [cLat + h * 0.68, cLng - w * 0.42], [cLat + h * 0.68, cLng + w * 0.32],
-      [cLat + h * 0.52, cLng + w * 0.46], [cLat + h * 0.34, cLng + w * 0.46],
-      [cLat + h * 0.20, cLng + w * 0.32], [cLat + h * 0.20, cLng - w * 0.42]
-    ];
-
-    const bLowerIsland = [
-      [cLat - h * 0.20, cLng - w * 0.42], [cLat - h * 0.20, cLng + w * 0.38],
-      [cLat - h * 0.34, cLng + w * 0.54], [cLat - h * 0.54, cLng + w * 0.54],
-      [cLat - h * 0.68, cLng + w * 0.38], [cLat - h * 0.68, cLng - w * 0.42]
-    ];
-
     const worldOuter = [[-90, -180], [-90, 180], [90, 180], [90, -180]];
 
     if (holeRings.length > 0) {
+      // Smooth dark spotlight mask outside District 24 (District 24 itself 100% clear)
       L.polygon([worldOuter, ...holeRings], {
-        weight: 0, fillColor: "#0f172a", fillOpacity: 0.42, interactive: false
-      }).addTo(map);
-
-      L.polygon([worldOuter, bOuterRing], {
-        color: "#1d3557", weight: 2, opacity: 0.6, fillColor: "#020617", fillOpacity: 0.68, interactive: false
-      }).addTo(map);
-
-      L.polygon([bUpperIsland, ...holeRings], {
-        color: "#1d3557", weight: 1.5, opacity: 0.5, fillColor: "#020617", fillOpacity: 0.55, interactive: false
-      }).addTo(map);
-
-      L.polygon([bLowerIsland, ...holeRings], {
-        color: "#1d3557", weight: 1.5, opacity: 0.5, fillColor: "#020617", fillOpacity: 0.55, interactive: false
+        weight: 0, fillColor: "#0f172a", fillOpacity: 0.72, interactive: false
       }).addTo(map);
     }
 
+    // Soft white halo buffer around District 24
     L.geoJSON(json_district24_boundary_2, {
       style: { color: "#ffffff", weight: 14, opacity: 0.45, fillOpacity: 0, interactive: false }
     }).addTo(map);
 
+    // Crisp District 24 boundary outline
     const boundaryLayer = L.geoJSON(json_district24_boundary_2, {
       style: { color: "#1d3557", weight: 3, fillOpacity: 0, interactive: false }
     }).addTo(map);
     layerControl.addOverlay(boundaryLayer, "District 24 Boundary");
+
+    // Geographic map labels positioned just above ("BROWN") and below ("FOR D24") District 24
+    const bounds = boundaryLayer.getBounds();
+    const centerLng = bounds.getCenter().lng;
+
+    L.marker([bounds.getNorth() + 0.008, centerLng], {
+      interactive: false,
+      icon: L.divIcon({
+        className: "",
+        iconSize:,
+        iconAnchor:,
+        html: `<div style="text-align:center;font-size:30px;font-weight:900;letter-spacing:6px;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.85);font-family:sans-serif;pointer-events:none;">BROWN</div>`
+      })
+    }).addTo(map);
+
+    L.marker([bounds.getSouth() - 0.008, centerLng], {
+      interactive: false,
+      icon: L.divIcon({
+        className: "",
+        iconSize:,
+        iconAnchor:,
+        html: `<div style="text-align:center;font-size:22px;font-weight:800;letter-spacing:5px;color:#e2e8f0;text-shadow:0 2px 10px rgba(0,0,0,0.85);font-family:sans-serif;pointer-events:none;">FOR D24</div>`
+      })
+    }).addTo(map);
   }
 
   const severityRank = { "Severe": 4, "Potholes": 3, "Fair": 2, "Good": 1 };
