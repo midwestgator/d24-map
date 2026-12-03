@@ -38,8 +38,8 @@
 <script src="data/district24_roads_4.js"></script>
 
 <script>
-  const APPS_SCRIPT_URL = ["https:", "", "://google.com", "macros", "s", "AKfycbwLxyPPaQgxniSaOT_oW7nLm8YLdrub01jWTjk0C0AgeeTlMStx8a1haL_0SRBbTZ_C", "exec"].join("/");
-  const FORM_BASE_URL   = ["https:", "", "://google.com", "forms", "d", "e", "1FAIpQLSfN3WvTdKXbAZmzzqBqqm43t4GccVPOB43TAJ1kBMqG7prrTg", "viewform?usp=pp_url"].join("/");
+  const APPS_SCRIPT_URL = "https://" + "script." + "://google.com";
+  const FORM_BASE_URL   = "https://" + "docs." + "://google.com";
   const ENTRY_SEG_ID    = "entry.217359577";
   const ENTRY_STREET    = "entry.1309078183";
 
@@ -50,7 +50,7 @@
   const map = L.map('map', { maxZoom: 19, tapTolerance: 20 }).fitBounds([
     [39.64582196125896, -86.13978195190427],
     [39.69909632073193, -86.0122329346964]
-  ], );
+  ]);
 
   map.on('popupopen', function(e) {
     if (e.popup && e.popup._contentNode) {
@@ -60,7 +60,7 @@
   });
 
   const osmUrl   = "https://" + "tile.openstreetmap.org" + "/{z}/{x}/{y}.png";
-  const cartoUrl = "https://" + "://cartocdn.com" + "/light_all/{z}/{x}/{y}.png";
+  const cartoUrl = "https://" + "a.basemaps." + "://cartocdn.com{z}/{x}/{y}.png";
 
   const osmBasemap = L.tileLayer(osmUrl, { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
   const lightBasemap = L.tileLayer(cartoUrl, { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 });
@@ -68,7 +68,6 @@
   const layerControl = L.control.layers(
     { "OpenStreetMap": osmBasemap, "Light Gray Map": lightBasemap }, {}, { collapsed: false }
   ).addTo(map);
-  // District 24 Boundary + Spotlight Mask + "BROWN" / "FOR D24" Map Labels
   if (typeof json_district24_boundary_2 !== "undefined") {
     const holeRings = [];
 
@@ -102,7 +101,7 @@
     const bounds = boundaryLayer.getBounds();
     const centerLng = bounds.getCenter().lng;
 
-       L.marker([bounds.getNorth() + 0.006, centerLng], {
+    L.marker([bounds.getNorth() + 0.006, centerLng], {
       interactive: false,
       icon: L.divIcon({
         className: "",
@@ -117,8 +116,7 @@
         html: `<div style="transform:translate(-50%,-50%);white-space:nowrap;text-align:center;font-size:22px;font-weight:800;letter-spacing:5px;color:#e2e8f0;text-shadow:0 2px 10px rgba(0,0,0,0.85);font-family:sans-serif;pointer-events:none;">FOR D24</div>`
       })
     }).addTo(map);
-
-
+  }
   const severityRank = { "Severe": 4, "Potholes": 3, "Fair": 2, "Good": 1 };
   function getRank(text) {
     if (!text) return 0;
