@@ -212,30 +212,74 @@
         layerControl.addOverlay(roadsLayer, "District 24 Roads");
       }
     });
-  // --- INDY DPW OFFICIAL POTHOLE TICKETS (LIVE FROM GIS.INDY.GOV) ---
-  const DPW_QUERY_URL = [
+  // --- INDY DPW OFFICIAL POTHOLE TICKETS (CLIPPED TO EXACT D24 POLYGON + OPEN TICKETS FIRST) ---
+  function isPointInPolygon(pt, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i][0], yi = ring[i][1];
+      const xj = ring[j][0], yj = ring[j][1];
+      const intersect = ((yi > pt[1]) !== (yj > pt[1])) &&
+        (pt[0] < (xj - xi) * (pt[1] - yi) / ((yj - yi) || 1e-12) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function isInsideDistrict24(lng, lat) {
+    if (typeof json_district24_boundary_2 === "undefined") return true;
+    for (const feat of json_district24_boundary_2.features) {
+      const geom = feat.geometry;
+      if (!geom) continue;
+      if (geom.type === "Polygon") {
+        if (isPointInPolygon([lng, lat], geom.coordinates[0])) return true;
+      } else if (geom.type === "MultiPolygon") {
+        for (const poly of geom.coordinates) {
+          if (isPointInPolygon([lng, lat], poly[0])) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  const DPW_BASE = [
     "https:", "", "gis.indy.gov", "server", "rest", "services",
     "PotholeViewer", "PotholeViewer_version2", "MapServer", "1", "query"
-  ].join("/") + "?where=1%3D1&geometry=-86.145,39.640,-86.010,39.705&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson";
+  ].join("/");
 
-  fetch(DPW_QUERY_URL)
+  const DPW_PARAMS = "?where=1%3D1&geometry=-86.145,39.640,-86.010,39.705&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&orderByFields=OBJECTID+DESC&resultRecordCount=2000&outSR=4326&f=geojson";
+
+  fetch(DPW_BASE + DPW_PARAMS)
     .then(r => r.json())
     .then(dpwData => {
       if (!dpwData || !dpwData.features) return;
 
-      const dpwLayer = L.geoJSON(dpwData, {
+      // Filter strictly to points inside the exact District 24 boundary polygon
+      const d24Features = dpwData.features.filter(f => {
+        if (!f.geometry || !f.geometry.coordinates) return false;
+        const [lng, lat] = f.geometry.coordinates;
+        return isInsideDistrict24(lng, lat);
+      });
+
+      let openCount = 0;
+      let closedCount = 0;
+
+      const dpwLayer = L.geoJSON({ type: "FeatureCollection", features: d24Features }, {
         pointToLayer: (feature, latlng) => {
           const p = feature.properties || {};
-          const statusStr = JSON.stringify(p).toLowerCase();
-          const isClosed = statusStr.includes("closed") || statusStr.includes("repaired") || statusStr.includes("complete");
+          // Check status fields specifically rather than full JSON text
+          const statusVal = String(p.STATUS || p.Status || p.STATE || p.WORKORDERSTATUS || p.CURRENTSTATUS || "").toLowerCase();
+          const isClosed = statusVal.includes("clos") || statusVal.includes("comp") || statusVal.includes("repair") || statusVal.includes("fix") || statusVal.includes("cancel");
+
+          if (isClosed) closedCount++;
+          else openCount++;
 
           return L.circleMarker(latlng, {
-            radius: isClosed ? 4 : 6,
+            radius: isClosed ? 4 : 7,
             fillColor: isClosed ? "#2b9348" : "#e63946",
             color: "#ffffff",
-            weight: 1.5,
+            weight: isClosed ? 1 : 2,
             opacity: 1,
-            fillOpacity: 0.9
+            fillOpacity: isClosed ? 0.65 : 0.95
           });
         },
         onEachFeature: (feature, layer) => {
@@ -254,9 +298,10 @@
         }
       }).addTo(map);
 
-      layerControl.addOverlay(dpwLayer, `Indy DPW Potholes (${dpwData.features.length})`);
+      layerControl.addOverlay(dpwLayer, `Indy DPW Potholes (${openCount} Open / ${closedCount} Closed)`);
     })
     .catch(err => console.warn("DPW Pothole feed unavailable:", err));
+
 
   // 7. Condition Legend
   const legend = L.control({ position: 'bottomright' });
