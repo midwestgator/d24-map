@@ -33,7 +33,6 @@
 <div class="campaign-footer">Paid for by Mitchell W. Brown for City County Councilor District 24</div>
 
 <script src="js/leaflet.js"></script>
-<script src="data/district24_precincts_1.js"></script>
 <script src="data/district24_boundary_2.js"></script>
 <script src="data/district24_roads_4.js"></script>
 
@@ -62,21 +61,40 @@
     { "OpenStreetMap": osmBasemap, "Light Gray Map": lightBasemap }, {}, { collapsed: false }
   ).addTo(map);
 
+  // District 24 Boundary + Spotlight Mask (Dims outside area with soft buffer halo)
   if (typeof json_district24_boundary_2 !== "undefined") {
-    const boundaryLayer = L.geoJSON(json_district24_boundary_2, {
-      style: { color: "#1d3557", weight: 3, fillOpacity: 0.04, interactive: false }
-    }).addTo(map);
-    layerControl.addOverlay(boundaryLayer, "District 24 Boundary");
-  }
-
-  if (typeof json_district24_precincts_1 !== "undefined") {
-    const precinctsLayer = L.geoJSON(json_district24_precincts_1, {
-      style: { color: "#6a4c93", weight: 1, fillColor: "#8d5a99", fillOpacity: 0.15 },
-      onEachFeature: (feature, layer) => {
-        layer.bindPopup(`<strong>Precinct: ${feature.properties.PRECINCT || "N/A"}</strong><br>Ward: ${feature.properties.WARD || "N/A"}`);
+    const holeRings = [];
+    json_district24_boundary_2.features.forEach(feat => {
+      const geom = feat.geometry;
+      if (!geom) return;
+      if (geom.type === "Polygon") {
+        holeRings.push(geom.coordinates[0].map(c => [c[1], c[0]]));
+      } else if (geom.type === "MultiPolygon") {
+        geom.coordinates.forEach(poly => holeRings.push(poly[0].map(c => [c[1], c[0]])));
       }
     });
-    layerControl.addOverlay(precinctsLayer, "Precincts");
+
+    if (holeRings.length > 0) {
+      const worldOuter = [[-90, -180], [-90, 180], [90, 180], [90, -180]];
+      L.polygon([worldOuter, ...holeRings], {
+        color: "#1d3557",
+        weight: 0,
+        fillColor: "#0f172a",
+        fillOpacity: 0.59,
+        interactive: false
+      }).addTo(map);
+    }
+
+    // Soft outer buffer halo around District 24 so border streets remain easy to read
+    L.geoJSON(json_district24_boundary_2, {
+      style: { color: "#ffffff", weight: 14, opacity: 0.45, fillOpacity: 0, interactive: false }
+    }).addTo(map);
+
+    // Crisp District 24 boundary outline
+    const boundaryLayer = L.geoJSON(json_district24_boundary_2, {
+      style: { color: "#1d3557", weight: 3, fillOpacity: 0, interactive: false }
+    }).addTo(map);
+    layerControl.addOverlay(boundaryLayer, "District 24 Boundary");
   }
 
   const severityRank = { "Severe": 4, "Potholes": 3, "Fair": 2, "Good": 1 };
