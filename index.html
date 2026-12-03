@@ -16,32 +16,15 @@
       background: white; padding: 10px 12px; border-radius: 6px;
       box-shadow: 0 2px 10px rgba(0,0,0,0.2); font-size: 12px; line-height: 20px;
     }
-    .legend span {
-      display: inline-block; width: 16px; height: 4px; margin-right: 7px; vertical-align: middle;
-    }
+    .legend span { display: inline-block; width: 16px; height: 4px; margin-right: 7px; vertical-align: middle; }
     .campaign-footer {
-      position: fixed;
-      bottom: 8px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 1000;
-      background: rgba(29, 53, 87, 0.92);
-      color: #ffffff;
-      padding: 6px 14px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: bold;
-      letter-spacing: 0.3px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-      white-space: nowrap;
-      pointer-events: auto;
+      position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 1000;
+      background: rgba(29, 53, 87, 0.92); color: #ffffff; padding: 6px 14px; border-radius: 20px;
+      font-size: 12px; font-weight: bold; letter-spacing: 0.3px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); white-space: nowrap; pointer-events: auto;
     }
     @media (max-width: 600px) {
-      .campaign-footer {
-        bottom: 24px;
-        font-size: 11px;
-        padding: 5px 10px;
-      }
+      .campaign-footer { bottom: 24px; font-size: 11px; padding: 5px 10px; }
     }
   </style>
 </head>
@@ -55,7 +38,6 @@
 <script src="data/district24_roads_4.js"></script>
 
 <script>
-  // --- CONFIGURATION ---
   const APPS_SCRIPT_URL = ["https:", "", "://google.com", "macros", "s", "AKfycbwLxyPPaQgxniSaOT_oW7nLm8YLdrub01jWTjk0C0AgeeTlMStx8a1haL_0SRBbTZ_C", "exec"].join("/");
   const FORM_BASE_URL   = ["https:", "", "://google.com", "forms", "d", "e", "1FAIpQLSfN3WvTdKXbAZmzzqBqqm43t4GccVPOB43TAJ1kBMqG7prrTg", "viewform?usp=pp_url"].join("/");
   const ENTRY_SEG_ID    = "entry.217359577";
@@ -65,7 +47,6 @@
   const SHEET_CONDITION_HEADER = "Road condition";
   const SHEET_DETAILS_HEADER   = "Details / cross-street / closest address";
 
-  // 1. Initialize Map & Basemaps
   const map = L.map('map', { maxZoom: 19 }).fitBounds([
     [39.64582196125896, -86.13978195190427],
     [39.69909632073193, -86.0122329346964]
@@ -74,23 +55,13 @@
   const osmUrl   = "https://" + "tile.openstreetmap.org" + "/{z}/{x}/{y}.png";
   const cartoUrl = "https://" + "://cartocdn.com" + "/light_all/{z}/{x}/{y}.png";
 
-  const osmBasemap = L.tileLayer(osmUrl, {
-    attribution: '&copy; OpenStreetMap contributors',
-    maxZoom: 19
-  }).addTo(map);
-
-  const lightBasemap = L.tileLayer(cartoUrl, {
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-    maxZoom: 19
-  });
+  const osmBasemap = L.tileLayer(osmUrl, { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
+  const lightBasemap = L.tileLayer(cartoUrl, { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 });
 
   const layerControl = L.control.layers(
-    { "OpenStreetMap": osmBasemap, "Light Gray Map": lightBasemap },
-    {},
-    { collapsed: false }
+    { "OpenStreetMap": osmBasemap, "Light Gray Map": lightBasemap }, {}, { collapsed: false }
   ).addTo(map);
 
-  // 2. District 24 Boundary Layer
   if (typeof json_district24_boundary_2 !== "undefined") {
     const boundaryLayer = L.geoJSON(json_district24_boundary_2, {
       style: { color: "#1d3557", weight: 3, fillOpacity: 0.04, interactive: false }
@@ -98,20 +69,16 @@
     layerControl.addOverlay(boundaryLayer, "District 24 Boundary");
   }
 
-  // 3. District 24 Precincts Layer
   if (typeof json_district24_precincts_1 !== "undefined") {
     const precinctsLayer = L.geoJSON(json_district24_precincts_1, {
       style: { color: "#6a4c93", weight: 1, fillColor: "#8d5a99", fillOpacity: 0.15 },
       onEachFeature: (feature, layer) => {
-        const p = feature.properties.PRECINCT || "N/A";
-        const w = feature.properties.WARD || "N/A";
-        layer.bindPopup(`<strong>Precinct: ${p}</strong><br>Ward: ${w}`);
+        layer.bindPopup(`<strong>Precinct: ${feature.properties.PRECINCT || "N/A"}</strong><br>Ward: ${feature.properties.WARD || "N/A"}`);
       }
     });
     layerControl.addOverlay(precinctsLayer, "Precincts");
   }
 
-  // 4. Helpers for Road Colors, Attribute Detection & Spatial Snapping
   const severityRank = { "Severe": 4, "Potholes": 3, "Fair": 2, "Good": 1 };
   function getRank(text) {
     if (!text) return 0;
@@ -152,7 +119,6 @@
     if (!id) id = street;
     return { id, street };
   }
-
   function isPointInPolygon(pt, ring) {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -207,7 +173,6 @@
     return statusVal.includes("clos") || statusVal.includes("comp") || statusVal.includes("repair") || statusVal.includes("fix") || statusVal.includes("cancel");
   }
 
-  // 5. Fetch Live Google Sheet + Indy DPW Potholes in Parallel
   const DPW_URL = [
     "https:", "", "gis.indy.gov", "server", "rest", "services",
     "PotholeViewer", "PotholeViewer_version2", "MapServer", "1", "query"
@@ -254,3 +219,115 @@
       let bestDistSq = MAX_SNAP_SQ;
 
       for (const rFeat of roadFeatures) {
+        if (!rFeat.geometry) continue;
+        const dSq = getMinDistSqToRoad(lng, lat, rFeat.geometry);
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestId = getRoadInfo(rFeat).id;
+        }
+      }
+
+      if (bestId) {
+        if (!roadDataMap[bestId]) {
+          roadDataMap[bestId] = { condition: "", count: 0, latestNote: "", openPotholes: 1 };
+        } else {
+          roadDataMap[bestId].openPotholes = (roadDataMap[bestId].openPotholes || 0) + 1;
+        }
+      }
+    });
+
+    if (typeof json_district24_roads_4 !== "undefined") {
+      const roadsLayer = L.geoJSON(json_district24_roads_4, {
+        style: feature => {
+          const { id } = getRoadInfo(feature);
+          const record = roadDataMap[id];
+          let effectiveCond = record ? record.condition : null;
+
+          if (record && record.openPotholes > 0) {
+            const dpwCond = record.openPotholes >= 3 ? "Severe" : "Potholes";
+            if (getRank(dpwCond) > getRank(effectiveCond)) effectiveCond = dpwCond;
+          }
+
+          return { color: getRoadColor(effectiveCond), weight: effectiveCond ? 5 : 3.5, opacity: 0.9 };
+        },
+        onEachFeature: (feature, layer) => {
+          const { id, street } = getRoadInfo(feature);
+          const record = roadDataMap[id];
+
+          let effectiveCond = record ? record.condition : null;
+          if (record && record.openPotholes > 0) {
+            const dpwCond = record.openPotholes >= 3 ? "Severe" : "Potholes";
+            if (getRank(dpwCond) > getRank(effectiveCond)) effectiveCond = dpwCond;
+          }
+
+          const residentHtml = (record && record.count > 0)
+            ? `${record.condition} (${record.count} resident report${record.count > 1 ? 's' : ''})`
+            : "None yet";
+          const dpwHtml = (record && record.openPotholes > 0)
+            ? `<br><b>Open DPW Potholes:</b> ${record.openPotholes}`
+            : "";
+          const noteHtml = (record && record.latestNote)
+            ? `<br><small><b>Latest note:</b> ${record.latestNote}</small>`
+            : "";
+
+          const formLink = `${FORM_BASE_URL}&${ENTRY_SEG_ID}=${encodeURIComponent(id)}&${ENTRY_STREET}=${encodeURIComponent(street)}`;
+
+          layer.bindPopup(`
+            <div style="font-size:13px;">
+              <strong>${street}</strong><br>
+              <small>Segment ID: ${id}</small><br>
+              <b>Resident Reports:</b> ${residentHtml}${dpwHtml}${noteHtml}<br>
+              <a class="btn-report" href="${formLink}" target="_blank" rel="noopener noreferrer" onclick="window.open(this.href, '_blank'); return false;">Report Road Condition</a>
+            </div>
+          `);
+        }
+      }).addTo(map);
+      layerControl.addOverlay(roadsLayer, "District 24 Roads");
+    }
+
+    const dpwLayer = L.geoJSON({ type: "FeatureCollection", features: d24Features }, {
+      pointToLayer: (feature, latlng) => {
+        const closed = isTicketClosed(feature.properties || {});
+        return L.circleMarker(latlng, {
+          radius: closed ? 4 : 7,
+          fillColor: closed ? "#2b9348" : "#e63946",
+          color: "#ffffff",
+          weight: closed ? 1 : 2,
+          opacity: 1,
+          fillOpacity: closed ? 0.65 : 0.95
+        });
+      },
+      onEachFeature: (feature, layer) => {
+        const p = feature.properties || {};
+        let rows = "";
+        for (let key in p) {
+          if (p[key] !== null && p[key] !== "" && !key.toLowerCase().includes("shape") && key !== "OBJECTID") {
+            let val = p[key];
+            if (typeof val === "number" && val > 1000000000000) val = new Date(val).toLocaleDateString();
+            rows += `<b>${key}:</b> ${val}<br>`;
+          }
+        }
+        layer.bindPopup(`<div style="font-size:12px;max-height:180px;overflow-y:auto;"><strong>Indy DPW Pothole Record</strong><br>${rows}</div>`);
+      }
+    }).addTo(map);
+
+    layerControl.addOverlay(dpwLayer, `Indy DPW Potholes (${openCount} Open / ${closedCount} Closed)`);
+  });
+
+  const legend = L.control({ position: 'bottomright' });
+  legend.onAdd = () => {
+    const div = L.DomUtil.create('div', 'legend');
+    div.innerHTML = `
+      <b>Road Condition</b><br>
+      <span style="background:#d90429"></span>Severe / 3+ Open DPW<br>
+      <span style="background:#f77f00"></span>Potholes (1–2 Open DPW)<br>
+      <span style="background:#fcbf49"></span>Fair / Cracks<br>
+      <span style="background:#2b9348"></span>Good<br>
+      <span style="background:#495057"></span>Unreported
+    `;
+    return div;
+  };
+  legend.addTo(map);
+</script>
+</body>
+</html>
