@@ -177,7 +177,7 @@
       if (typeof json_district24_roads_4 !== "undefined") {
         const roadsLayer = L.geoJSON(json_district24_roads_4, {
           style: feature => {
-            const { id } = getRoadInfo(feature.properties);
+            const { id } = getRoadInfo(feature);
             const record = roadDataMap[id];
             const cond = record ? record.condition : null;
             return {
@@ -187,7 +187,7 @@
             };
           },
           onEachFeature: (feature, layer) => {
-            const { id, street } = getRoadInfo(feature.properties);
+            const { id, street } = getRoadInfo(feature);
             const record = roadDataMap[id];
 
             const statusHtml = record
