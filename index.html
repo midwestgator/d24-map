@@ -50,7 +50,7 @@
   const map = L.map('map', { maxZoom: 19, tapTolerance: 20 }).fitBounds([
     [39.64582196125896, -86.13978195190427],
     [39.69909632073193, -86.0122329346964]
-  ]);
+  ], { padding: [55, 25] });
 
   map.on('popupopen', function(e) {
     if (e.popup && e.popup._contentNode) {
@@ -68,8 +68,7 @@
   const layerControl = L.control.layers(
     { "OpenStreetMap": osmBasemap, "Light Gray Map": lightBasemap }, {}, { collapsed: false }
   ).addTo(map);
-
-    // District 24 Boundary + Spotlight Mask + "BROWN" / "FOR D24" Map Labels
+  // District 24 Boundary + Spotlight Mask + "BROWN" / "FOR D24" Map Labels
   if (typeof json_district24_boundary_2 !== "undefined") {
     const holeRings = [];
 
@@ -86,28 +85,24 @@
     const worldOuter = [[-90, -180], [-90, 180], [90, 180], [90, -180]];
 
     if (holeRings.length > 0) {
-      // Smooth dark spotlight mask outside District 24 (District 24 itself 100% clear)
       L.polygon([worldOuter, ...holeRings], {
         weight: 0, fillColor: "#0f172a", fillOpacity: 0.72, interactive: false
       }).addTo(map);
     }
 
-    // Soft white halo buffer around District 24
     L.geoJSON(json_district24_boundary_2, {
       style: { color: "#ffffff", weight: 14, opacity: 0.45, fillOpacity: 0, interactive: false }
     }).addTo(map);
 
-    // Crisp District 24 boundary outline
     const boundaryLayer = L.geoJSON(json_district24_boundary_2, {
       style: { color: "#1d3557", weight: 3, fillOpacity: 0, interactive: false }
     }).addTo(map);
     layerControl.addOverlay(boundaryLayer, "District 24 Boundary");
 
-    // Geographic map labels positioned just above ("BROWN") and below ("FOR D24") District 24
     const bounds = boundaryLayer.getBounds();
     const centerLng = bounds.getCenter().lng;
 
-    L.marker([bounds.getNorth() + 0.008, centerLng], {
+    L.marker([bounds.getNorth() + 0.006, centerLng], {
       interactive: false,
       icon: L.divIcon({
         className: "",
@@ -117,7 +112,7 @@
       })
     }).addTo(map);
 
-    L.marker([bounds.getSouth() - 0.008, centerLng], {
+    L.marker([bounds.getSouth() - 0.006, centerLng], {
       interactive: false,
       icon: L.divIcon({
         className: "",
