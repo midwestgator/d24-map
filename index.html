@@ -7,7 +7,7 @@
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <link rel="stylesheet" href="css/leaflet.css">
-        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+  
         <link rel="stylesheet" href="css/qgis2web.css">
         <link rel="stylesheet" href="css/fontawesome-all.min.css">
         <link rel="stylesheet" href="css/leaflet.photon.css">
@@ -25,7 +25,7 @@
         </div>
         <script src="js/qgis2web_expressions.js"></script>
         <script src="js/leaflet.js"></script>
-        <script src="js/L.Control.Layers.Tree.min.js"></script>
+      
         <script src="js/leaflet.rotatedMarker.js"></script>
         <script src="js/leaflet.pattern.js"></script>
         <script src="js/leaflet-hash.js"></script>
@@ -405,6 +405,10 @@
         bounds_group.addLayer(layer_district24_roads_4);
         map.addLayer(layer_district24_roads_4);
         setBounds();
+			L.tileLayer('https://arcgisonline.com{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri',
+    zIndex: 0
+}).addTo(map);
         </script>
         <script src="./custom_code/custom.js"></script>
     </body>
