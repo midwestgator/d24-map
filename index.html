@@ -179,7 +179,7 @@
                 <strong>${street}</strong><br>
                 <small>Segment ID: ${id}</small><br>
                 <b>Status:</b> ${statusHtml}${noteHtml}<br>
-                <a class="btn-report" href="${formLink}" target="_blank">Report Road Condition</a>
+               <a class="btn-report" href="${formLink}" target="_blank" rel="noopener noreferrer" onclick="window.open(this.href, '_blank'); return false;">Report Road Condition</a>
               </div>
             `);
           }
