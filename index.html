@@ -151,68 +151,7 @@
 
     return { id, street };
   }
-
-
-  // 6. Fetch Live Google Sheet Reports & Render District 24 Roads
-  fetch(APPS_SCRIPT_URL)
-    .then(r => r.json())
-    .catch(() => [])
-    .then(reports => {
-      const roadDataMap = {};
-      reports.forEach(row => {
-        const id = String(row[SHEET_ID_HEADER] || "").trim();
-        const cond = row[SHEET_CONDITION_HEADER] || "";
-        const details = row[SHEET_DETAILS_HEADER] || "";
-        if (!id) return;
-
-        if (!roadDataMap[id]) {
-          roadDataMap[id] = { condition: cond, count: 1, latestNote: details };
-        } else {
-          roadDataMap[id].count += 1;
-          if (getRank(cond) > getRank(roadDataMap[id].condition)) roadDataMap[id].condition = cond;
-          if (details) roadDataMap[id].latestNote = details;
-        }
-      });
-
-      if (typeof json_district24_roads_4 !== "undefined") {
-        const roadsLayer = L.geoJSON(json_district24_roads_4, {
-          style: feature => {
-            const { id } = getRoadInfo(feature);
-            const record = roadDataMap[id];
-            const cond = record ? record.condition : null;
-            return {
-              color: getRoadColor(cond),
-              weight: cond ? 5 : 3.5,
-              opacity: 0.9
-            };
-          },
-          onEachFeature: (feature, layer) => {
-            const { id, street } = getRoadInfo(feature);
-            const record = roadDataMap[id];
-
-            const statusHtml = record
-              ? `${record.condition} (${record.count} report${record.count > 1 ? 's' : ''})`
-              : "No reports yet";
-            const noteHtml = (record && record.latestNote)
-              ? `<br><small><b>Latest note:</b> ${record.latestNote}</small>`
-              : "";
-
-            const formLink = `${FORM_BASE_URL}&${ENTRY_SEG_ID}=${encodeURIComponent(id)}&${ENTRY_STREET}=${encodeURIComponent(street)}`;
-
-            layer.bindPopup(`
-              <div style="font-size:13px;">
-                <strong>${street}</strong><br>
-                <small>Segment ID: ${id}</small><br>
-                <b>Status:</b> ${statusHtml}${noteHtml}<br>
-               <a class="btn-report" href="${formLink}" target="_blank" rel="noopener noreferrer" onclick="window.open(this.href, '_blank'); return false;">Report Road Condition</a>
-              </div>
-            `);
-          }
-        }).addTo(map);
-        layerControl.addOverlay(roadsLayer, "District 24 Roads");
-      }
-    });
-  // --- INDY DPW OFFICIAL POTHOLE TICKETS (CLIPPED TO EXACT D24 POLYGON + OPEN TICKETS FIRST) ---
+  // --- POINT-IN-POLYGON & NEAREST-ROAD SNAPPING HELPERS ---
   function isPointInPolygon(pt, ring) {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -241,82 +180,183 @@
     return false;
   }
 
-  const DPW_BASE = [
+  // Distance from a point [lng, lat] to a line segment [x1, y1]-[x2, y2]
+  function distToSegmentSq(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    if (dx === 0 && dy === 0) return (px - x1) ** 2 + (py - y1) ** 2;
+    let t = ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy);
+    t = Math.max(0, Math.min(1, t));
+    return (px - (x1 + t * dx)) ** 2 + (py - (y1 + t * dy)) ** 2;
+  }
+
+  function getMinDistSqToRoad(lng, lat, geometry) {
+    let minSq = Infinity;
+    const lines = geometry.type === "LineString" ? [geometry.coordinates]
+                : geometry.type === "MultiLineString" ? geometry.coordinates : [];
+    for (const line of lines) {
+      for (let i = 0; i < line.length - 1; i++) {
+        const dSq = distToSegmentSq(lng, lat, line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]);
+        if (dSq < minSq) minSq = dSq;
+      }
+    }
+    return minSq;
+  }
+
+  function isTicketClosed(props) {
+    const statusVal = String(props.STATUS || props.Status || props.STATE || props.WORKORDERSTATUS || props.CURRENTSTATUS || "").toLowerCase();
+    return statusVal.includes("clos") || statusVal.includes("comp") || statusVal.includes("repair") || statusVal.includes("fix") || statusVal.includes("cancel");
+  }
+
+  // --- 6. FETCH GOOGLE SHEET + INDY DPW POTHOLES IN PARALLEL ---
+  const DPW_URL = [
     "https:", "", "gis.indy.gov", "server", "rest", "services",
     "PotholeViewer", "PotholeViewer_version2", "MapServer", "1", "query"
-  ].join("/");
+  ].join("/") + "?where=1%3D1&geometry=-86.145,39.640,-86.010,39.705&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&orderByFields=OBJECTID+DESC&resultRecordCount=2000&outSR=4326&f=geojson";
 
-  const DPW_PARAMS = "?where=1%3D1&geometry=-86.145,39.640,-86.010,39.705&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&orderByFields=OBJECTID+DESC&resultRecordCount=2000&outSR=4326&f=geojson";
+  Promise.all([
+    fetch(APPS_SCRIPT_URL + "?t=" + Date.now()).then(r => r.json()).catch(() => []),
+    fetch(DPW_URL).then(r => r.json()).catch(() => ({ features: [] }))
+  ]).then(([reports, dpwData]) => {
+    // A. Process Resident Google Form Reports
+    const roadDataMap = {};
+    reports.forEach(row => {
+      const id = String(row[SHEET_ID_HEADER] || "").trim();
+      const cond = row[SHEET_CONDITION_HEADER] || "";
+      const details = row[SHEET_DETAILS_HEADER] || "";
+      if (!id) return;
 
-  fetch(DPW_BASE + DPW_PARAMS)
-    .then(r => r.json())
-    .then(dpwData => {
-      if (!dpwData || !dpwData.features) return;
+      if (!roadDataMap[id]) {
+        roadDataMap[id] = { condition: cond, count: 1, latestNote: details, openPotholes: 0 };
+      } else {
+        roadDataMap[id].count += 1;
+        if (getRank(cond) > getRank(roadDataMap[id].condition)) roadDataMap[id].condition = cond;
+        if (details) roadDataMap[id].latestNote = details;
+      }
+    });
 
-      // Filter strictly to points inside the exact District 24 boundary polygon
-      const d24Features = dpwData.features.filter(f => {
-        if (!f.geometry || !f.geometry.coordinates) return false;
-        const [lng, lat] = f.geometry.coordinates;
-        return isInsideDistrict24(lng, lat);
-      });
+    // B. Filter DPW Potholes to District 24 & Snap Open Potholes to Nearest Road
+    const d24Features = (dpwData && dpwData.features ? dpwData.features : []).filter(f => {
+      if (!f.geometry || !f.geometry.coordinates) return false;
+      return isInsideDistrict24(f.geometry.coordinates[0], f.geometry.coordinates[1]);
+    });
 
-      let openCount = 0;
-      let closedCount = 0;
+    const roadFeatures = (typeof json_district24_roads_4 !== "undefined") ? json_district24_roads_4.features : [];
+    const MAX_SNAP_SQ = 0.00025 * 0.00025; // ~75 feet snap tolerance
 
-      const dpwLayer = L.geoJSON({ type: "FeatureCollection", features: d24Features }, {
-        pointToLayer: (feature, latlng) => {
-          const p = feature.properties || {};
-          // Check status fields specifically rather than full JSON text
-          const statusVal = String(p.STATUS || p.Status || p.STATE || p.WORKORDERSTATUS || p.CURRENTSTATUS || "").toLowerCase();
-          const isClosed = statusVal.includes("clos") || statusVal.includes("comp") || statusVal.includes("repair") || statusVal.includes("fix") || statusVal.includes("cancel");
+    let openCount = 0;
+    let closedCount = 0;
 
-          if (isClosed) closedCount++;
-          else openCount++;
+    d24Features.forEach(ptFeat => {
+      const closed = isTicketClosed(ptFeat.properties || {});
+      if (closed) { closedCount++; return; }
+      openCount++;
 
-          return L.circleMarker(latlng, {
-            radius: isClosed ? 4 : 7,
-            fillColor: isClosed ? "#2b9348" : "#e63946",
-            color: "#ffffff",
-            weight: isClosed ? 1 : 2,
-            opacity: 1,
-            fillOpacity: isClosed ? 0.65 : 0.95
-          });
+      const [lng, lat] = ptFeat.geometry.coordinates;
+      let bestId = null;
+      let bestDistSq = MAX_SNAP_SQ;
+
+      for (const rFeat of roadFeatures) {
+        if (!rFeat.geometry) continue;
+        const dSq = getMinDistSqToRoad(lng, lat, rFeat.geometry);
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestId = getRoadInfo(rFeat).id;
+        }
+      }
+
+      if (bestId) {
+        if (!roadDataMap[bestId]) {
+          roadDataMap[bestId] = { condition: "", count: 0, latestNote: "", openPotholes: 1 };
+        } else {
+          roadDataMap[bestId].openPotholes = (roadDataMap[bestId].openPotholes || 0) + 1;
+        }
+      }
+    });
+
+    // C. Render Roads Colored by Combined Resident + Open DPW Pothole Severity
+    if (typeof json_district24_roads_4 !== "undefined") {
+      const roadsLayer = L.geoJSON(json_district24_roads_4, {
+        style: feature => {
+          const { id } = getRoadInfo(feature);
+          const record = roadDataMap[id];
+          let effectiveCond = record ? record.condition : null;
+
+          if (record && record.openPotholes > 0) {
+            const dpwCond = record.openPotholes >= 4 ? "Severe" : "Potholes";
+            if (getRank(dpwCond) > getRank(effectiveCond)) effectiveCond = dpwCond;
+          }
+
+          return {
+            color: getRoadColor(effectiveCond),
+            weight: effectiveCond ? 5 : 3.5,
+            opacity: 0.9
+          };
         },
         onEachFeature: (feature, layer) => {
-          const p = feature.properties || {};
-          let rows = "";
-          for (let key in p) {
-            if (p[key] !== null && p[key] !== "" && !key.toLowerCase().includes("shape") && key !== "OBJECTID") {
-              let val = p[key];
-              if (typeof val === "number" && val > 1000000000000) {
-                val = new Date(val).toLocaleDateString();
-              }
-              rows += `<b>${key}:</b> ${val}<br>`;
-            }
+          const { id, street } = getRoadInfo(feature);
+          const record = roadDataMap[id];
+
+          let effectiveCond = record ? record.condition : null;
+          if (record && record.openPotholes > 0) {
+            const dpwCond = record.openPotholes >= 3 ? "Severe" : "Potholes";
+            if (getRank(dpwCond) > getRank(effectiveCond)) effectiveCond = dpwCond;
           }
-          layer.bindPopup(`<div style="font-size:12px;max-height:180px;overflow-y:auto;"><strong>Indy DPW Pothole Record</strong><br>${rows}</div>`);
+
+          const residentHtml = (record && record.count > 0)
+            ? `${record.condition} (${record.count} resident report${record.count > 1 ? 's' : ''})`
+            : "None yet";
+          const dpwHtml = (record && record.openPotholes > 0)
+            ? `<br><b>Open DPW Potholes:</b> ${record.openPotholes}`
+            : "";
+          const noteHtml = (record && record.latestNote)
+            ? `<br><small><b>Latest note:</b> ${record.latestNote}</small>`
+            : "";
+
+          const formLink = `${FORM_BASE_URL}&${ENTRY_SEG_ID}=${encodeURIComponent(id)}&${ENTRY_STREET}=${encodeURIComponent(street)}`;
+
+          layer.bindPopup(`
+            <div style="font-size:13px;">
+              <strong>${street}</strong><br>
+              <small>Segment ID: ${id}</small><br>
+              <b>Resident Reports:</b> ${residentHtml}${dpwHtml}${noteHtml}<br>
+              <a class="btn-report" href="${formLink}" target="_blank" rel="noopener noreferrer" onclick="window.open(this.href, '_blank'); return false;">Report Road Condition</a>
+            </div>
+          `);
         }
       }).addTo(map);
+      layerControl.addOverlay(roadsLayer, "District 24 Roads");
+    }
 
-      layerControl.addOverlay(dpwLayer, `Indy DPW Potholes (${openCount} Open / ${closedCount} Closed)`);
-    })
-    .catch(err => console.warn("DPW Pothole feed unavailable:", err));
+    // D. Render Clipped Indy DPW Pothole Pins
+    const dpwLayer = L.geoJSON({ type: "FeatureCollection", features: d24Features }, {
+      pointToLayer: (feature, latlng) => {
+        const closed = isTicketClosed(feature.properties || {});
+        return L.circleMarker(latlng, {
+          radius: closed ? 4 : 7,
+          fillColor: closed ? "#2b9348" : "#e63946",
+          color: "#ffffff",
+          weight: closed ? 1 : 2,
+          opacity: 1,
+          fillOpacity: closed ? 0.65 : 0.95
+        });
+      },
+      onEachFeature: (feature, layer) => {
+        const p = feature.properties || {};
+        let rows = "";
+        for (let key in p) {
+          if (p[key] !== null && p[key] !== "" && !key.toLowerCase().includes("shape") && key !== "OBJECTID") {
+            let val = p[key];
+            if (typeof val === "number" && val > 1000000000000) val = new Date(val).toLocaleDateString();
+            rows += `<b>${key}:</b> ${val}<br>`;
+          }
+        }
+        layer.bindPopup(`<div style="font-size:12px;max-height:180px;overflow-y:auto;"><strong>Indy DPW Pothole Record</strong><br>${rows}</div>`);
+      }
+    }).addTo(map);
 
+    layerControl.addOverlay(dpwLayer, `Indy DPW Potholes (${openCount} Open / ${closedCount} Closed)`);
+  });
 
-  // 7. Condition Legend
-  const legend = L.control({ position: 'bottomright' });
-  legend.onAdd = () => {
-    const div = L.DomUtil.create('div', 'legend');
-    div.innerHTML = `
-      <b>Road Condition</b><br>
-      <span style="background:#d90429"></span>Severe / Resurface<br>
-      <span style="background:#f77f00"></span>Potholes<br>
-      <span style="background:#fcbf49"></span>Fair / Cracks<br>
-      <span style="background:#2b9348"></span>Good<br>
-      <span style="background:#495057"></span>Unreported
-    `;
-    return div;
-  };
   legend.addTo(map);
 </script>
 </body>
