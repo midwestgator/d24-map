@@ -8,9 +8,10 @@
   <style>
     html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; font-family: sans-serif; }
     .btn-report {
-      display: inline-block; margin-top: 8px; padding: 8px 12px;
+      display: inline-block; margin-top: 8px; padding: 10px 14px;
       background: #0056b3; color: #fff !important; text-decoration: none;
-      border-radius: 4px; font-weight: bold; font-size: 13px;
+      border-radius: 4px; font-weight: bold; font-size: 14px;
+      cursor: pointer; touch-action: manipulation;
     }
     .legend {
       background: white; padding: 10px 12px; border-radius: 6px;
@@ -46,10 +47,18 @@
   const SHEET_CONDITION_HEADER = "Road condition";
   const SHEET_DETAILS_HEADER   = "Details / cross-street / closest address";
 
-  const map = L.map('map', { maxZoom: 19 }).fitBounds([
+  const map = L.map('map', { maxZoom: 19, tapTolerance: 20 }).fitBounds([
     [39.64582196125896, -86.13978195190427],
     [39.69909632073193, -86.0122329346964]
   ]);
+
+  // Prevent Leaflet from swallowing mobile touch taps inside popups
+  map.on('popupopen', function(e) {
+    if (e.popup && e.popup._contentNode) {
+      L.DomEvent.disableClickPropagation(e.popup._contentNode);
+      L.DomEvent.disableScrollPropagation(e.popup._contentNode);
+    }
+  });
 
   const osmUrl   = "https://" + "tile.openstreetmap.org" + "/{z}/{x}/{y}.png";
   const cartoUrl = "https://" + "://cartocdn.com" + "/light_all/{z}/{x}/{y}.png";
@@ -61,9 +70,10 @@
     { "OpenStreetMap": osmBasemap, "Light Gray Map": lightBasemap }, {}, { collapsed: false }
   ).addTo(map);
 
-  // District 24 Boundary + Spotlight Mask (Dims outside area with soft buffer halo)
+  // District 24 Boundary + Capital "B" Spotlight Mask
   if (typeof json_district24_boundary_2 !== "undefined") {
     const holeRings = [];
+
     json_district24_boundary_2.features.forEach(feat => {
       const geom = feat.geometry;
       if (!geom) return;
@@ -74,95 +84,71 @@
       }
     });
 
-    if (holeRings.length > 0) {
-      const worldOuter = [[-90, -180], [-90, 180], [90, 180], [90, -180]];
-      L.polygon([worldOuter, ...holeRings], {
-        color: "#1d3557",
-        weight: 0,
-        fillColor: "#0f172a",
-        fillOpacity: 0.59,
-        interactive: false
-      }).addTo(map);
-    }
-
-  // District 24 Boundary + Two-Tier Spotlight Mask (0-5 mi soft dim, 5+ mi heavy dim)
-  if (typeof json_district24_boundary_2 !== "undefined") {
-    const holeRings = [];
-    const outer5MileRings = [];
-
-    // Approximate 5 miles in degrees at Indianapolis latitude (~39.67° N):
-    // 1 deg lat ≈ 69 mi -> 5 mi ≈ 0.0725 deg | 1 deg lng ≈ 53.1 mi -> 5 mi ≈ 0.0942 deg
-    const LAT_BUF = 0.0725;
-    const LNG_BUF = 0.0942;
-
-    // Center of District 24 used to push boundary vertices radially outward by ~5 miles
     const cLat = 39.6725;
     const cLng = -86.0760;
+    const h = 0.095;
+    const w = 0.105;
 
-    function expandRing5Miles(ring) {
-      return ring.map(([lng, lat]) => {
-        const dLng = lng - cLng;
-        const dLat = lat - cLat;
-        const dist = Math.hypot(dLng / LNG_BUF, dLat / LAT_BUF) || 1;
-        const scale = (dist + 1) / dist;
-        return [cLat + dLat * scale, cLng + dLng * scale];
-      });
-    }
+    const bOuterRing = [
+      [cLat - h, cLng - w],
+      [cLat + h, cLng - w],
+      [cLat + h, cLng + w * 0.45],
+      [cLat + h * 0.78, cLng + w * 0.85],
+      [cLat + h * 0.25, cLng + w * 0.85],
+      [cLat + h * 0.04, cLng + w * 0.45],
+      [cLat - h * 0.04, cLng + w * 0.45],
+      [cLat - h * 0.25, cLng + w * 0.95],
+      [cLat - h * 0.78, cLng + w * 0.95],
+      [cLat - h, cLng + w * 0.50]
+    ];
 
-    json_district24_boundary_2.features.forEach(feat => {
-      const geom = feat.geometry;
-      if (!geom) return;
-      if (geom.type === "Polygon") {
-        holeRings.push(geom.coordinates[0].map(c => [c[1], c[0]]));
-        outer5MileRings.push(expandRing5Miles(geom.coordinates[0]));
-      } else if (geom.type === "MultiPolygon") {
-        geom.coordinates.forEach(poly => {
-          holeRings.push(poly[0].map(c => [c[1], c[0]]));
-          outer5MileRings.push(expandRing5Miles(poly[0]));
-        });
-      }
-    });
+    const bUpperIsland = [
+      [cLat + h * 0.68, cLng - w * 0.42],
+      [cLat + h * 0.68, cLng + w * 0.32],
+      [cLat + h * 0.52, cLng + w * 0.46],
+      [cLat + h * 0.34, cLng + w * 0.46],
+      [cLat + h * 0.20, cLng + w * 0.32],
+      [cLat + h * 0.20, cLng - w * 0.42]
+    ];
+
+    const bLowerIsland = [
+      [cLat - h * 0.20, cLng - w * 0.42],
+      [cLat - h * 0.20, cLng + w * 0.38],
+      [cLat - h * 0.34, cLng + w * 0.54],
+      [cLat - h * 0.54, cLng + w * 0.54],
+      [cLat - h * 0.68, cLng + w * 0.38],
+      [cLat - h * 0.68, cLng - w * 0.42]
+    ];
 
     const worldOuter = [[-90, -180], [-90, 180], [90, 180], [90, -180]];
 
     if (holeRings.length > 0) {
-      // Tier 1: Immediate surroundings (0 to ~5 miles outside D24) - medium dim
       L.polygon([worldOuter, ...holeRings], {
-        weight: 0,
-        fillColor: "#0f172a",
-        fillOpacity: 0.45,
-        interactive: false
+        weight: 0, fillColor: "#0f172a", fillOpacity: 0.42, interactive: false
       }).addTo(map);
 
-      // Tier 2: Beyond ~5 miles outside D24 - extra dark overlay (stacks on Tier 1)
-      L.polygon([worldOuter, ...outer5MileRings], {
-        weight: 0,
-        fillColor: "#020617",
-        fillOpacity: 0.65,
-        interactive: false
+      L.polygon([worldOuter, bOuterRing], {
+        color: "#1d3557", weight: 2, opacity: 0.6, fillColor: "#020617", fillOpacity: 0.68, interactive: false
+      }).addTo(map);
+
+      L.polygon([bUpperIsland, ...holeRings], {
+        color: "#1d3557", weight: 1.5, opacity: 0.5, fillColor: "#020617", fillOpacity: 0.55, interactive: false
+      }).addTo(map);
+
+      L.polygon([bLowerIsland, ...holeRings], {
+        color: "#1d3557", weight: 1.5, opacity: 0.5, fillColor: "#020617", fillOpacity: 0.55, interactive: false
       }).addTo(map);
     }
 
-    // Soft white halo right along the District 24 border
     L.geoJSON(json_district24_boundary_2, {
       style: { color: "#ffffff", weight: 14, opacity: 0.45, fillOpacity: 0, interactive: false }
     }).addTo(map);
 
-    // Crisp District 24 boundary outline
     const boundaryLayer = L.geoJSON(json_district24_boundary_2, {
       style: { color: "#1d3557", weight: 3, fillOpacity: 0, interactive: false }
     }).addTo(map);
     layerControl.addOverlay(boundaryLayer, "District 24 Boundary");
   }
-
-
-    // Crisp District 24 boundary outline
-    const boundaryLayer = L.geoJSON(json_district24_boundary_2, {
-      style: { color: "#1d3557", weight: 3, fillOpacity: 0, interactive: false }
-    }).addTo(map);
-    layerControl.addOverlay(boundaryLayer, "District 24 Boundary");
-  }
-
   const severityRank = { "Severe": 4, "Potholes": 3, "Fair": 2, "Good": 1 };
   function getRank(text) {
     if (!text) return 0;
@@ -203,6 +189,7 @@
     if (!id) id = street;
     return { id, street };
   }
+
   function isPointInPolygon(pt, ring) {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -321,7 +308,11 @@
     });
 
     if (typeof json_district24_roads_4 !== "undefined") {
+      // Renderer with wider touch tolerance so narrow roads are easy to tap on mobile
+      const mobileTouchRenderer = L.svg({ tolerance: 12 });
+
       const roadsLayer = L.geoJSON(json_district24_roads_4, {
+        renderer: mobileTouchRenderer,
         style: feature => {
           const { id } = getRoadInfo(feature);
           const record = roadDataMap[id];
@@ -332,7 +323,7 @@
             if (getRank(dpwCond) > getRank(effectiveCond)) effectiveCond = dpwCond;
           }
 
-          return { color: getRoadColor(effectiveCond), weight: effectiveCond ? 5 : 3.5, opacity: 0.9 };
+          return { color: getRoadColor(effectiveCond), weight: effectiveCond ? 5.5 : 4, opacity: 0.9 };
         },
         onEachFeature: (feature, layer) => {
           const { id, street } = getRoadInfo(feature);
@@ -361,7 +352,7 @@
               <strong>${street}</strong><br>
               <small>Segment ID: ${id}</small><br>
               <b>Resident Reports:</b> ${residentHtml}${dpwHtml}${noteHtml}<br>
-<a class="btn-report" href="${formLink}" target="_top" rel="noopener noreferrer">Report Road Condition</a>
+              <a class="btn-report" href="${formLink}" target="_blank" rel="noopener noreferrer" ontouchstart="event.stopPropagation();" onmousedown="event.stopPropagation();">Report Road Condition</a>
             </div>
           `);
         }
@@ -373,7 +364,7 @@
       pointToLayer: (feature, latlng) => {
         const closed = isTicketClosed(feature.properties || {});
         return L.circleMarker(latlng, {
-          radius: closed ? 4 : 7,
+          radius: closed ? 5 : 8,
           fillColor: closed ? "#2b9348" : "#e63946",
           color: "#ffffff",
           weight: closed ? 1 : 2,
@@ -398,20 +389,3 @@
     layerControl.addOverlay(dpwLayer, `Indy DPW Potholes (${openCount} Open / ${closedCount} Closed)`);
   });
 
-  const legend = L.control({ position: 'bottomright' });
-  legend.onAdd = () => {
-    const div = L.DomUtil.create('div', 'legend');
-    div.innerHTML = `
-      <b>Road Condition</b><br>
-      <span style="background:#d90429"></span>Severe / 3+ Open DPW<br>
-      <span style="background:#f77f00"></span>Potholes (1–2 Open DPW)<br>
-      <span style="background:#fcbf49"></span>Fair / Cracks<br>
-      <span style="background:#2b9348"></span>Good<br>
-      <span style="background:#495057"></span>Unreported
-    `;
-    return div;
-  };
-  legend.addTo(map);
-</script>
-</body>
-</html>
